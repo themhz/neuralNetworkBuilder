@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Builder</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --sidebar-bg: #252526;
+            --text-color: #d4d4d4;
+            --accent-color: #007acc;
+            --node-bg: #3c3c3c;
+            --node-border: #505050;
+            --node-selected: #007acc;
+            --connection-color: #808080;
+            --input-node-color: #4caf50;
+            --output-node-color: #f44336;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        #sidebar {
+            width: 300px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid #333;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        h1,
+        h2,
+        h3 {
+            margin: 0;
+            font-weight: normal;
+        }
+
+        .section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px;
+            background-color: #333;
+            color: white;
+            border: 1px solid #444;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #444;
+        }
+
+        button.primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+
+        button.primary:hover {
+            background-color: #005f9e;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-size: 0.9em;
+            color: #aaa;
+        }
+
+        input[type="number"],
+        select,
+        input[type="text"] {
+            padding: 8px;
+            background-color: #3c3c3c;
+            border: 1px solid #505050;
+            color: white;
+            border-radius: 4px;
+        }
+
+        /* Canvas */
+        #canvas-container {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            background-image: radial-gradient(#333 1px, transparent 1px);
+            background-size: 20px 20px;
+            user-select: none;
+        }
+
+        .connection-weight {
+            fill: #4fc3f7;
+            font-size: 13px;
+            font-family: 'Segoe UI', sans-serif;
+            font-weight: 600;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+            transition: fill 0.2s;
+        }
+
+        #connections-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .connection-line {
+            stroke: var(--connection-color);
+            stroke-width: 2;
+            cursor: pointer;
+            pointer-events: stroke;
+        }
+
+        .connection-line:hover {
+            stroke: #aaa;
+        }
+
+        .connection-line.selected {
+            stroke: var(--accent-color);
+            stroke-width: 3;
+        }
+
+        .connection-line.active {
+            stroke: #ffd700;
+            stroke-width: 3;
+            transition: stroke 0.2s;
+        }
+
+        .node {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background-color: var(--node-bg);
+            border: 2px solid var(--node-border);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            transition: border-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            z-index: 5;
+        }
+
+        .node:hover {
+            border-color: #777;
+        }
+
+        .node.selected {
+            border-color: var(--node-selected);
+            box-shadow: 0 0 10px var(--node-selected);
+        }
+
+        .node.active {
+            border-color: #ffd700;
+            box-shadow: 0 0 15px #ffd700;
+        }
+
+        .node.input-node {
+            border-color: var(--input-node-color);
+        }
+
+        .node.output-node {
+            /* distinction just visual if needed */
+        }
+
+        .node-value {
+            font-size: 0.8em;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        .node-id {
+            font-size: 0.6em;
+            color: #888;
+            margin-bottom: 2px;
+            pointer-events: none;
+        }
+
+        .node-activation {
+            font-size: 0.55em;
+            text-transform: uppercase;
+            color: #aaa;
+            margin-bottom: 2px;
+            pointer-events: none;
+        }
+
+        /* Selection Box */
+        .selection-box {
+            position: absolute;
+            border: 1px solid var(--accent-color);
+            background-color: rgba(0, 122, 204, 0.2);
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+
+        /* Instructions Overlay */
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 0.85em;
+            pointer-events: none;
+            color: white;
+            z-index: 100;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="sidebar">
+        <div class="section">
+            <h2>Neural Network Builder</h2>
+            <button onclick="app.addNode('input')">Add Input Node</button>
+            <button onclick="app.addNode('hidden')">Add Hidden Node</button>
+            <button onclick="app.addNode('output')">Add Output Node</button>
+        </div>
+
+        <div class="section" id="properties-panel" style="display: none;">
+            <h3>Properties</h3>
+            <div id="node-properties" style="display: none;">
+                <div class="control-group">
+                    <label>Type</label>
+                    <input type="text" id="prop-type" disabled>
+                </div>
+
+                <div class="control-group" id="group-activation">
+                    <label>Activation</label>
+                    <select id="prop-activation" onchange="app.updateNodeProp('activation', this.value)">
+                        <option value="linear">Linear</option>
+                        <option value="relu">ReLU</option>
+                        <option value="sigmoid">Sigmoid</option>
+                        <option value="tanh">Tanh</option>
+                    </select>
+                </div>
+
+                <div class="control-group" id="group-bias">
+                    <label>Bias</label>
+                    <input type="number" id="prop-bias" step="0.1"
+                        onchange="app.updateNodeProp('bias', parseFloat(this.value))">
+                </div>
+
+                <div class="control-group" id="group-input-val">
+                    <label>Input Value</label>
+                    <input type="number" id="prop-input-val" step="0.1"
+                        onchange="app.updateNodeProp('inputValue', parseFloat(this.value))">
+                </div>
+
+                <button onclick="app.deleteSelected()" style="margin-top: 10px; background-color: #a33;">Delete
+                    Node</button>
+            </div>
+
+            <div id="connection-properties" style="display: none;">
+                <div class="control-group">
+                    <label>Weight</label>
+                    <input type="number" id="prop-weight" step="0.1"
+                        onchange="app.updateConnectionProp(parseFloat(this.value))">
+                </div>
+                <button onclick="app.deleteSelected()" style="margin-top: 10px; background-color: #a33;">Delete
+                    Connection</button>
+            </div>
+        </div>
+
+        <div class="section" style="margin-top: auto;">
+            <div class="control-group">
+                <label>Execution Speed: <span id="speed-val">500</span>ms</label>
+                <input type="range" id="speed-slider" min="100" max="2000" step="100" value="500"
+                    oninput="document.getElementById('speed-val').textContent = this.value">
+            </div>
+            <button class="primary" onclick="app.runNetwork()">Run Network</button>
+            <button onclick="app.resetValues()">Reset Values</button>
+            <button onclick="app.clearCanvas()">Clear Canvas</button>
+        </div>
+    </div>
+
+    <div id="canvas-container" ondragover="event.preventDefault()" ondrop="event.preventDefault()">
+        <svg id="connections-layer"></svg>
+        <div id="nodes-layer"></div>
+        <div id="selection-box" class="selection-box"></div>
+
+        <div id="instructions">
+            <strong>Controls:</strong><br>
+            • Drag nodes to move<br>
+            • Click to select (edit properties)<br>
+            • Shift + Click two nodes to connect<br>
+            • Del key to remove selection
+        </div>
+    </div>
+
+    <script>
+        class App {
+            constructor() {
+                this.nodes = [];
+                this.connections = [];
+                this.nextNodeId = 1;
+                this.selectedNodes = new Set();
+                this.selectedConnection = null;
+                this.connectSource = null;
+                this.isRunning = false;
+
+                // Drag State
+                this.isDragging = false;
+                this.dragStartX = 0;
+                this.dragStartY = 0;
+                this.initialNodePositions = new Map();
+
+                // Selection Box State
+                this.isSelecting = false;
+                this.selectionBox = document.getElementById('selection-box');
+                this.selectStartX = 0;
+                this.selectStartY = 0;
+
+                this.canvas = document.getElementById('canvas-container');
+                this.nodesLayer = document.getElementById('nodes-layer');
+                this.svgLayer = document.getElementById('connections-layer');
+
+                // Global Event Listeners
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Delete') this.deleteSelected();
+                    if (e.key === 'Escape') this.deselectAll();
+                });
+
+                // Canvas Interaction for Selection Box
+                this.canvas.addEventListener('mousedown', (e) => {
+                    if (e.target.id === 'canvas-container' || e.target.id === 'connections-layer') {
+                        if (!e.shiftKey) this.deselectAll();
+
+                        this.isSelecting = true;
+                        this.selectStartX = e.clientX;
+                        this.selectStartY = e.clientY;
+
+                        // Adjust for canvas offset
+                        const rect = this.canvas.getBoundingClientRect();
+                        this.selectStartX -= rect.left;
+                        this.selectStartY -= rect.top;
+
+                        this.selectionBox.style.display = 'block';
+                        this.selectionBox.style.left = `${this.selectStartX}px`;
+                        this.selectionBox.style.top = `${this.selectStartY}px`;
+                        this.selectionBox.style.width = '0px';
+                        this.selectionBox.style.height = '0px';
+
+                        e.preventDefault(); // Prevent text selection
+                    }
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    this.handleGlobalMouseMove(e);
+                });
+
+                window.addEventListener('mouseup', (e) => {
+                    this.handleGlobalMouseUp(e);
+                });
+            }
+
+            addNode(type) {
+                if (this.nodes.length >= 100) {
+                    alert("Max 100 nodes limit reached.");
+                    return;
+                }
+
+                const node = {
+                    id: this.nextNodeId++,
+                    type: type, // 'input', 'hidden', 'output'
+                    x: 100 + Math.random() * 200,
+                    y: 100 + Math.random() * 200,
+                    activation: 'linear',
+                    bias: 0.0,
+                    inputValue: 0.0, // Only for type='input'
+                    outputValue: 0.0,
+                    element: null
+                };
+
+                // Set sensible defaults
+                if (type === 'hidden') node.activation = 'relu';
+                if (type === 'output') node.activation = 'sigmoid';
+
+                this.nodes.push(node);
+                this.renderNode(node);
+            }
+
+            renderNode(node) {
+                const el = document.createElement('div');
+                el.className = `node ${node.type}-node`;
+                el.style.left = `${node.x}px`;
+                el.style.top = `${node.y}px`;
+                el.id = `node-${node.id}`;
+
+                let activationHtml = '';
+                if (node.type !== 'input') {
+                    activationHtml = `<div class="node-activation">${node.activation}</div>`;
+                }
+
+                el.innerHTML = `
+                <div class="node-id">#${node.id}</div>
+                ${activationHtml}
+                <div class="node-value">${node.outputValue.toFixed(2)}</div>
+            `;
+
+                // Node Interaction
+                el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!this.selectedNodes.has(node)) {
+                        this.selectNode(node, false);
+                    }
+                    this.focusPropertiesPanel();
+                });
+
+                el.addEventListener('mousedown', (e) => {
+                    if (e.shiftKey && this.connectSource) return; // Allow Shift+Click for connection
+
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    // If clicking an unselected node without shift, select only it
+                    if (!e.shiftKey && !this.selectedNodes.has(node)) {
+                        this.deselectAll();
+                        this.selectNode(node, false);
+                    }
+                    // If shift clicking, toggle
+                    else if (e.shiftKey) {
+                        this.toggleSelection(node);
+                    }
+
+                    if (this.selectedNodes.has(node)) {
+                        this.isDragging = true;
+                        this.dragStartX = e.clientX;
+                        this.dragStartY = e.clientY;
+
+                        this.initialNodePositions.clear();
+                        this.selectedNodes.forEach(n => {
+                            this.initialNodePositions.set(n.id, { x: n.x, y: n.y });
+                        });
+                    }
+                });
+
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (e.shiftKey && !this.isDragging) {
+                        this.handleConnectionClick(node);
+                    }
+                });
+
+                node.element = el;
+                this.nodesLayer.appendChild(el);
+                this.updatePropertiesPanel();
+            }
+
+            handleGlobalMouseMove(e) {
+                // Dragging Logic
+                if (this.isDragging) {
+                    const dx = e.clientX - this.dragStartX;
+                    const dy = e.clientY - this.dragStartY;
+
+                    const rect = this.canvas.getBoundingClientRect();
+
+                    this.selectedNodes.forEach(node => {
+                        const init = this.initialNodePositions.get(node.id);
+                        if (init) {
+                            node.x = init.x + dx;
+                            node.y = init.y + dy;
+
+                            // Boundaries
+                            node.x = Math.max(0, Math.min(node.x, rect.width - 60));
+                            node.y = Math.max(0, Math.min(node.y, rect.height - 60));
+
+                            this.updateNodePosition(node);
+                            this.updateConnections(node.id);
+                        }
+                    });
+                }
+
+                // Selection Box Logic
+                if (this.isSelecting) {
+                    const rect = this.canvas.getBoundingClientRect();
+                    const mouseX = e.clientX - rect.left;
+                    const mouseY = e.clientY - rect.top;
+
+                    const x = Math.min(mouseX, this.selectStartX);
+                    const y = Math.min(mouseY, this.selectStartY);
+                    const w = Math.abs(mouseX - this.selectStartX);
+                    const h = Math.abs(mouseY - this.selectStartY);
+
+                    this.selectionBox.style.left = `${x}px`;
+                    this.selectionBox.style.top = `${y}px`;
+                    this.selectionBox.style.width = `${w}px`;
+                    this.selectionBox.style.height = `${h}px`;
+
+                    // Check intersections
+                    this.nodes.forEach(node => {
+                        // Node center
+                        const nx = node.x + 30;
+                        const ny = node.y + 30;
+
+                        if (nx >= x && nx <= x + w && ny >= y && ny <= y + h) {
+                            this.selectNode(node, true);
+                        } else if (!e.shiftKey) {
+                            // Deselect if not shift holding
+                            // This part is tricky if we want additive selection
+                            // For simple behavior: re-evaluate all
+                        }
+                    });
+                }
+            }
+
+            handleGlobalMouseUp(e) {
+                this.isDragging = false;
+
+                if (this.isSelecting) {
+                    this.isSelecting = false;
+                    this.selectionBox.style.display = 'none';
+                }
+            }
+
+            updateNodePosition(node) {
+                node.element.style.left = `${node.x}px`;
+                node.element.style.top = `${node.y}px`;
+            }
+
+            handleConnectionClick(node) {
+                if (!this.connectSource) {
+                    this.connectSource = node;
+                    node.element.style.borderColor = '#fff'; // Visual indicator
+                } else {
+                    if (this.connectSource.id !== node.id) {
+                        this.addConnection(this.connectSource, node);
+                    }
+                    // Reset styling
+                    this.updateNodeStyling(this.connectSource);
+                    this.connectSource = null;
+                }
+            }
+
+            updateNodeStyling(node) {
+                // Simplified reset, re-applying classes handles most
+                node.element.className = `node ${node.type}-node ${this.selectedNodes.has(node) ? 'selected' : ''}`;
+                node.element.style.borderColor = ''; // Clear inline override
+            }
+
+            addConnection(source, target) {
+                // Check duplicate
+                const exists = this.connections.some(c => c.sourceId === source.id && c.targetId === target.id);
+                if (exists) return;
+
+                const connection = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    sourceId: source.id,
+                    targetId: target.id,
+                    weight: 1.0,
+                    element: null,
+                    textElement: null
+                };
+
+                this.connections.push(connection);
+                this.renderConnection(connection);
+            }
+
+            renderConnection(connection) {
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('class', 'connection-line');
+                line.onclick = (e) => {
+                    this.selectConnection(connection);
+                    e.stopPropagation();
+                };
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('class', 'connection-weight');
+                text.textContent = connection.weight.toFixed(1);
+
+                connection.element = line;
+                connection.textElement = text;
+
+                this.svgLayer.appendChild(line);
+                this.svgLayer.appendChild(text);
+                this.updateConnectionPosition(connection);
+            }
+
+            updateConnectionPosition(connection) {
+                const source = this.nodes.find(n => n.id === connection.sourceId);
+                const target = this.nodes.find(n => n.id === connection.targetId);
+                if (!source || !target) return;
+
+                const x1 = source.x + 30;
+                const y1 = source.y + 30;
+                const x2 = target.x + 30;
+                const y2 = target.y + 30;
+
+                // Center of nodes
+                lineSet(connection.element, x1, y1, x2, y2);
+
+                // Text Position (Midpoint)
+                connection.textElement.setAttribute('x', (x1 + x2) / 2);
+                connection.textElement.setAttribute('y', (y1 + y2) / 2 - 5); // Slight offset up
+            }
+
+            updateConnections(nodeId) {
+                this.connections.forEach(c => {
+                    if (c.sourceId === nodeId || c.targetId === nodeId) {
+                        this.updateConnectionPosition(c);
+                    }
+                });
+            }
+
+            selectNode(node, additive = false) {
+                if (!additive) {
+                    this.selectedNodes.clear();
+                }
+                this.selectedNodes.add(node);
+                this.selectedConnection = null;
+                this.renderSelectionState();
+                this.updatePropertiesPanel();
+            }
+
+            toggleSelection(node) {
+                if (this.selectedNodes.has(node)) {
+                    this.selectedNodes.delete(node);
+                } else {
+                    this.selectedNodes.add(node);
+                }
+                this.selectedConnection = null;
+                this.renderSelectionState();
+                this.updatePropertiesPanel();
+            }
+
+            selectConnection(connection) {
+                this.selectedConnection = connection;
+                this.selectedNodes.clear();
+                this.renderSelectionState();
+                this.updatePropertiesPanel();
+            }
+
+            deselectAll() {
+                this.selectedNodes.clear();
+                this.selectedConnection = null;
+                if (this.connectSource) {
+                    this.updateNodeStyling(this.connectSource);
+                    this.connectSource = null;
+                }
+                this.renderSelectionState();
+                this.updatePropertiesPanel();
+            }
+
+            renderSelectionState() {
+                this.nodes.forEach(n => {
+                    n.element.classList.toggle('selected', this.selectedNodes.has(n));
+                });
+                this.connections.forEach(c => {
+                    c.element.classList.toggle('selected', c === this.selectedConnection);
+                });
+            }
+
+            updatePropertiesPanel() {
+                const panel = document.getElementById('properties-panel');
+                const nodeProps = document.getElementById('node-properties');
+                const connProps = document.getElementById('connection-properties');
+
+                // If multiple nodes selected, maybe just show delete? 
+                // For now, if 1 selected, show full properties. 
+                // If > 1, show common properties or just delete?
+                // Let's stick to: if size == 1 show props, else just allow delete
+
+                if (this.selectedNodes.size === 1) {
+                    const node = Array.from(this.selectedNodes)[0];
+                    panel.style.display = 'flex';
+                    nodeProps.style.display = 'block';
+                    connProps.style.display = 'none';
+
+                    document.getElementById('prop-type').value = node.type;
+
+                    // Show/Hide based on type
+                    const isInput = node.type === 'input';
+
+                    document.getElementById('group-activation').style.display = isInput ? 'none' : 'flex';
+                    document.getElementById('group-bias').style.display = isInput ? 'none' : 'flex';
+                    document.getElementById('group-input-val').style.display = isInput ? 'flex' : 'none';
+
+                    if (!isInput) {
+                        document.getElementById('prop-activation').value = node.activation;
+                        document.getElementById('prop-bias').value = node.bias;
+                    } else {
+                        document.getElementById('prop-input-val').value = node.inputValue;
+                    }
+
+                } else if (this.selectedNodes.size > 1) {
+                    panel.style.display = 'flex';
+                    nodeProps.style.display = 'block'; // Show panel but maybe clear inputs or show "Multiple"
+                    connProps.style.display = 'none';
+
+                    // Hide specific inputs for now to avoid confusion
+                    document.getElementById('group-activation').style.display = 'none';
+                    document.getElementById('group-bias').style.display = 'none';
+                    document.getElementById('group-input-val').style.display = 'none';
+                    document.getElementById('prop-type').value = "Multiple Selected";
+
+                } else if (this.selectedConnection) {
+                    panel.style.display = 'flex';
+                    nodeProps.style.display = 'none';
+                    connProps.style.display = 'block';
+                    document.getElementById('prop-weight').value = this.selectedConnection.weight;
+                } else {
+                    panel.style.display = 'none';
+                }
+            }
+
+            focusPropertiesPanel() {
+                if (this.selectedNodes.size !== 1) return;
+                const node = Array.from(this.selectedNodes)[0];
+
+                // Allow UI to update first
+                setTimeout(() => {
+                    if (node.type === 'input') {
+                        const input = document.getElementById('prop-input-val');
+                        if (input) { input.focus(); input.select(); }
+                    } else {
+                        const bias = document.getElementById('prop-bias');
+                        if (bias) { bias.focus(); bias.select(); }
+                    }
+                }, 50);
+            }
+
+            updateNodeProp(key, value) {
+                if (this.selectedNodes.size > 0) {
+                    this.selectedNodes.forEach(node => {
+                        // Only apply valid props
+                        if (key === 'inputValue' && node.type !== 'input') return;
+                        if ((key === 'bias' || key === 'activation') && node.type === 'input') return;
+
+                        node[key] = value;
+                        if (key === 'inputValue') this.updateNodeLabel(node);
+                        if (key === 'activation') {
+                            const actDiv = node.element.querySelector('.node-activation');
+                            if (actDiv) actDiv.textContent = value;
+                        }
+                    });
+                }
+            }
+
+            updateConnectionProp(value) {
+                if (this.selectedConnection) {
+                    this.selectedConnection.weight = value;
+                    if (this.selectedConnection.textElement) {
+                        this.selectedConnection.textElement.textContent = value.toFixed(1);
+                    }
+                }
+            }
+
+            deleteSelected() {
+                if (this.selectedNodes.size > 0) {
+                    const idsToRemove = new Set();
+                    this.selectedNodes.forEach(n => idsToRemove.add(n.id));
+
+                    // Remove connections attached to ANY selected node
+                    this.connections = this.connections.filter(c => {
+                        if (idsToRemove.has(c.sourceId) || idsToRemove.has(c.targetId)) {
+                            c.element.remove();
+                            if (c.textElement) c.textElement.remove();
+                            return false;
+                        }
+                        return true;
+                    });
+
+                    this.selectedNodes.forEach(n => n.element.remove());
+                    this.nodes = this.nodes.filter(n => !idsToRemove.has(n.id));
+                    this.selectedNodes.clear();
+
+                } else if (this.selectedConnection) {
+                    this.selectedConnection.element.remove();
+                    if (this.selectedConnection.textElement) this.selectedConnection.textElement.remove();
+                    this.connections = this.connections.filter(c => c !== this.selectedConnection);
+                    this.selectedConnection = null;
+                }
+                this.updatePropertiesPanel();
+            }
+
+            clearCanvas() {
+                this.nodes.forEach(n => n.element.remove());
+                this.connections.forEach(c => {
+                    c.element.remove();
+                    if (c.textElement) c.textElement.remove();
+                });
+                this.nodes = [];
+                this.connections = [];
+                this.nextNodeId = 1;
+                this.deselectAll();
+            }
+
+            resetValues() {
+                this.nodes.forEach(n => {
+                    n.outputValue = 0.0;
+                    this.updateNodeLabel(n);
+                });
+            }
+
+            updateNodeLabel(node) {
+                const valDiv = node.element.querySelector('.node-value');
+                valDiv.textContent = node.outputValue.toFixed(2);
+            }
+
+            // --- Core Calculation Engine ---
+            async runNetwork() {
+                if (this.isRunning) return;
+                this.isRunning = true;
+
+                this.nodes.forEach(n => n.element.classList.remove('active'));
+
+                const speed = parseInt(document.getElementById('speed-slider').value);
+                const delay = (ms) => new Promise(res => setTimeout(res, ms));
+
+                // Topological Sort logic (Simplified)
+                // 1. Inputs
+                // 2. Others
+
+                // Build dependency graph
+                const inDegree = {};
+                const incoming = {};
+                this.nodes.forEach(n => {
+                    inDegree[n.id] = 0;
+                    incoming[n.id] = [];
+                });
+
+                this.connections.forEach(c => {
+                    inDegree[c.targetId]++;
+                    incoming[c.targetId].push({ source: c.sourceId, weight: c.weight });
+                });
+
+                // Queue for Topological Sort
+                const queue = this.nodes.filter(n => inDegree[n.id] === 0);
+                const executionOrder = [];
+
+                while (queue.length > 0) {
+                    const u = queue.shift();
+                    executionOrder.push(u);
+
+                    // Find neighbors
+                    this.connections.filter(c => c.sourceId === u.id).forEach(c => {
+                        inDegree[c.targetId]--;
+                        if (inDegree[c.targetId] === 0) {
+                            queue.push(this.nodes.find(n => n.id === c.targetId));
+                        }
+                    });
+                }
+
+                // Check for cycles (remaining inDegree > 0)
+                const hasCycle = Object.values(inDegree).some(d => d > 0);
+                if (hasCycle) {
+                    console.warn("Cycle detected, results might be incomplete.");
+                }
+
+                // Execution Loop
+                for (const node of executionOrder) {
+                    // Highlight Node
+                    node.element.classList.add('active');
+
+                    await delay(speed);
+
+                    if (node.type === 'input') {
+                        node.outputValue = node.inputValue;
+                    } else {
+                        let sum = 0;
+                        if (incoming[node.id]) {
+                            for (const input of incoming[node.id]) {
+                                const sourceNode = this.nodes.find(n => n.id === input.source);
+                                sum += sourceNode.outputValue * input.weight;
+
+                                // Highlight connection briefly
+                                const conn = this.connections.find(c => c.sourceId === input.source && c.targetId === node.id);
+                                if (conn) {
+                                    conn.element.classList.add('active');
+                                    setTimeout(() => conn.element.classList.remove('active'), speed / 2);
+                                }
+                            }
+                        }
+                        sum += node.bias;
+                        node.outputValue = this.activate(sum, node.activation);
+                    }
+
+                    this.updateNodeLabel(node);
+
+                    await delay(speed / 2);
+                    node.element.classList.remove('active');
+                }
+
+                this.isRunning = false;
+            }
+
+            activate(x, func) {
+                switch (func) {
+                    case 'relu': return Math.max(0, x);
+                    case 'sigmoid': return 1 / (1 + Math.exp(-x));
+                    case 'tanh': return Math.tanh(x);
+                    case 'linear':
+                    default: return x;
+                }
+            }
+        }
+
+        // Helper for SVG lines
+        function lineSet(line, x1, y1, x2, y2) {
+            line.setAttribute('x1', x1);
+            line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2);
+            line.setAttribute('y2', y2);
+        }
+
+        // Initialize
+        const app = new App();
+
+        // Add some default nodes for quick start
+        window.onload = () => {
+            app.addNode('input');
+            app.addNode('input');
+            app.addNode('hidden');
+            app.addNode('output');
+
+            // Arrange positions
+            app.nodes[0].x = 50; app.nodes[0].y = 100; app.updateNodePosition(app.nodes[0]);
+            app.nodes[1].x = 50; app.nodes[1].y = 250; app.updateNodePosition(app.nodes[1]);
+            app.nodes[2].x = 250; app.nodes[2].y = 175; app.updateNodePosition(app.nodes[2]);
+            app.nodes[3].x = 450; app.nodes[3].y = 175; app.updateNodePosition(app.nodes[3]);
+
+            // Default Config
+            app.nodes[0].inputValue = 1;
+            app.nodes[1].inputValue = 0.5;
+
+            // Connect them
+            app.addConnection(app.nodes[0], app.nodes[2]);
+            app.addConnection(app.nodes[1], app.nodes[2]);
+            app.addConnection(app.nodes[2], app.nodes[3]);
+        };
+
+    </script>
+</body>
+
+</html>
